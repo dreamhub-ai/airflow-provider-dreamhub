@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from typing import Any
 
 import httpx
 import pytest
@@ -12,23 +11,24 @@ import respx
 from dreamhub_airflow.hooks.dreamhub import DreamhubConsistencyError, DreamhubHook
 from dreamhub_airflow.operators.api import DreamhubApiOperator
 from dreamhub_airflow.operators.extract import DreamhubExtractOperator
+from dreamhub_airflow.records import JsonValue, Record
 from tests.helpers import BASE_URL
 
 # Every activity in the account, filtered like any entity's `/filter`.
 ACCOUNT_ACTIVITIES = f"{BASE_URL}/users/activities/filter"
 
 
-def _activity(activity_id: str, **fields: Any) -> dict[str, Any]:
+def _activity(activity_id: str, **fields: JsonValue) -> Record:
     """One activity row as the API returns it: its id plus whatever fields the test needs."""
     return {"id": activity_id, **fields}
 
 
-def _new_activity(**fields: Any) -> dict[str, Any]:
+def _new_activity(**fields: JsonValue) -> Record:
     """An activity to create: no id yet."""
     return dict(fields)
 
 
-def _page(rows: list[dict[str, Any]], total: int, page: int = 1, size: int = 100) -> httpx.Response:
+def _page(rows: list[Record], total: int, page: int = 1, size: int = 100) -> httpx.Response:
     pages = max(1, -(-total // size))
     return httpx.Response(200, json={"activities": rows, "total": total, "page": page, "size": size, "pages": pages})
 
