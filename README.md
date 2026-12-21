@@ -116,7 +116,7 @@ DreamhubBulkOperator(
 | `input_format` | `ndjson` (default) or `csv` |
 | `match_field` | For `update`, `upsert` and `delete`: find each record's Dreamhub id by this field instead of requiring an `id`. Values are compared as text, so `"42"` from a CSV file matches a stored `42`. A value no record holds fails that record (`update`, `delete`) or creates a new record (`upsert`); a value held by several records, or an empty value, fails that record. An `upsert` with `match_field` updates each matched record with the values you send, as `update` does. |
 | `override` | `False` (default): a null in your data never clears a stored value. `True`: nulls are written. |
-| `match_existing` | `upsert` only. Records without an id are matched to an existing record before a new one is created: people by email; companies by the domain of their `website` first, and by exact name only when no company has that domain (see the notes). Other entities, leads and deals included, are always created. Default `True`. With `match_field`, this applies only to the records `match_field` did not match. |
+| `match_existing` | `upsert` only. Records without an id are matched to an existing record before a new one is created: people by email; companies by the domain of their `website` first, and by exact name when the record has no usable `website` or no company has that domain (see the notes). Other entities, leads and deals included, are always created. Default `True`. With `match_field`, this applies only to the records `match_field` did not match. |
 | `batch_size` | Records per API request, 1 to 500 (default 200) |
 | `fail_on_partial` | Fail the task when any record failed (default `True`) |
 | `results_path` | Also write the full result, with every failure and its reason, to this path |
@@ -144,8 +144,9 @@ Notes:
   `succeeded_ids` lists the matched records before the new ones, and a run that stops during the update
   leaves every new record not attempted.
 - How `match_existing` finds a company: the domain of the record's `website` is compared with the domains
-  of existing companies (the same domain or a subdomain of it, either way). Only when no company has that
-  domain is the record matched by name, exact apart from upper and lower case. A name that several companies
+  of existing companies (the same domain or a subdomain of it, either way). The record is matched by name,
+  exact apart from upper and lower case, when no company has that domain, and also when it has no usable
+  `website` (none, one that is not a domain, or a free mail domain such as gmail.com). A name that several companies
   share matches none of them, and neither does a domain shared by too many companies to compare; the record is
   then created as a new company. People are matched on email alone. Leads, deals and every other entity are
   never matched: an `upsert` without an `id` (or a `match_field` match) creates them, so load those with

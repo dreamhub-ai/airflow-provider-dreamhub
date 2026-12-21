@@ -88,3 +88,13 @@ class TestActivityWrites:
 
         assert route.call_count == 1
         assert result.succeeded_ids == ["a-1"]
+
+    @respx.mock
+    def test_matching_activities_by_a_field_reads_the_account_wide_filter(self, hook: DreamhubHook) -> None:
+        """A `match_field` lookup is a read, so it takes the read path; the write that follows does not."""
+        route = respx.post(ACCOUNT_ACTIVITIES).mock(return_value=_page([{"id": "a-1", "externalId": "x-1"}], total=1))
+
+        found = hook.resolve_ids("activities", "externalId", ["x-1", "x-2"])
+
+        assert found == {"x-1": ["a-1"], "x-2": []}
+        assert json.loads(route.calls[0].request.content)["filters"] == {"externalId": ["x-1", "x-2"]}
