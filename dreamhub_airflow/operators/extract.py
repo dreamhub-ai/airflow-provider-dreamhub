@@ -19,7 +19,7 @@ class DreamhubExtractOperator(BaseOperator):
     ``{"path": ..., "count": ...}``; the records themselves never go through XCom.
 
     :param entity: ``companies``, ``deals``, ``leads``, ``people``, ``contracts``,
-        ``revenue_items``, ``tasks``, ``partners``, ``users``, or an API path.
+        ``revenue_items``, ``tasks``, ``partners``, ``users``, ``activities``, or an API path.
     :param output_path: Where to write the file. Templated.
     :param filters: Dreamhub filter object, e.g. ``{"status": 1}``. Templated.
     :param file_format: ``ndjson`` (default) or ``csv``.

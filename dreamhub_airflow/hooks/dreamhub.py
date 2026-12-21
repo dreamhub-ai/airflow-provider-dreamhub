@@ -11,7 +11,7 @@ from collections.abc import Hashable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, ClassVar, NoReturn
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -369,12 +369,12 @@ class DreamhubHook(BaseHook):
         data changed under the read and :class:`DreamhubConsistencyError` is raised, so a caller
         never loads a partial table believing it complete.
 
-        Activities cannot be read yet: the API has no read of activities by filter that is
-        scoped correctly, so ``entity="activities"`` is refused rather than returning wrong rows.
+        ``entity="activities"`` reads every activity in the account that matches ``filters``.
+        One record's activities are read with a path such as ``companies/<id>/activities``.
         """
         if not 1 <= page_size <= MAX_PAGE_SIZE:
             raise ValueError(f"page_size must be between 1 and {MAX_PAGE_SIZE}")
-        route = self._route(entity)
+        route = EntityRoute.for_read(entity)
         body: Record = {"filters": filters or {}, "sort": {"field": sort_field, "ascending": True}}
         params: QueryParams = {"size": page_size}
         if include_additionals:
@@ -518,19 +518,6 @@ class DreamhubHook(BaseHook):
         (an empty or false value, ``"None"`` and blank text name no record)."""
         value = record.get("id")
         return bool(value) and value != "None" and bool(str(value).strip())
-
-    @staticmethod
-    def check_readable(path: str) -> None:
-        """Refuse a read of activities: the API has no correctly scoped read of them yet."""
-        if "activities" in unquote(path).strip("/").split("/"):
-            raise ValueError(
-                "activities cannot be read yet: the API has no correctly scoped read of activities by filter"
-            )
-
-    @classmethod
-    def _route(cls, entity: str) -> EntityRoute:
-        cls.check_readable(entity)
-        return EntityRoute.for_entity(entity)
 
     # ------------------------------------------------------------------ writes
 

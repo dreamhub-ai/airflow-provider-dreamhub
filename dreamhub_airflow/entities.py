@@ -24,6 +24,11 @@ class EntityRoute:
             return known
         return cls(name=entity, path=path, items_key=path.rsplit("/", 1)[-1])
 
+    @classmethod
+    def for_read(cls, entity: str) -> EntityRoute:
+        """The route a read of ``entity`` uses: its own, unless it is read from another path."""
+        return READ_ROUTES.get(entity.strip("/")) or cls.for_entity(entity)
+
 
 KNOWN_ENTITIES: dict[str, EntityRoute] = {
     route.name: route
@@ -38,4 +43,11 @@ KNOWN_ENTITIES: dict[str, EntityRoute] = {
         EntityRoute("partners", "partners", "partners"),
         EntityRoute("users", "users", "users"),
     )
+}
+
+# Entities read from a path other than the one they are written to. Activities have no
+# account-wide read under their own path: the account's activities are filtered at
+# ``users/activities``. Writes keep the entity's own path.
+READ_ROUTES: dict[str, EntityRoute] = {
+    "activities": EntityRoute("activities", "users/activities", "activities"),
 }

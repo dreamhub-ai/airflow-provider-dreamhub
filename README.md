@@ -2,7 +2,7 @@
 
 Apache Airflow provider for [Dreamhub](https://dreamhub.ai). Move Dreamhub data in and out of your pipelines:
 
-- **Extract** records of the main entities (activities are not available yet), with a filter, to NDJSON or CSV, locally or in object storage
+- **Extract** records of the main entities, activities included, with a filter, to NDJSON or CSV, locally or in object storage
   (S3, GCS, Azure, through Airflow's `ObjectStoragePath`), then load the file into your warehouse.
 - **Load** records in bulk: create, update, upsert or delete, with a per-record report of what failed and why.
 - **Call** any other Dreamhub API endpoint.
@@ -72,7 +72,7 @@ through XCom.
 
 | Parameter | Meaning |
 |---|---|
-| `entity` | `companies`, `deals`, `leads`, `people`, `contracts`, `revenue_items`, `tasks`, `partners` or `users` |
+| `entity` | `companies`, `deals`, `leads`, `people`, `contracts`, `revenue_items`, `tasks`, `partners`, `users` or `activities` |
 | `filters` | A Dreamhub filter, e.g. `{"status": 1, "amount": {"gte": 50000}, "region": ["EMEA", "NA"]}`. Custom fields can be filtered by their key. |
 | `output_path` | Local path or object-storage URI. Templated. |
 | `file_format` | `ndjson` (default) or `csv` |
@@ -86,6 +86,14 @@ leaves `output_path` as it was. Run the task again; to have Airflow do that for 
 or in the DAG's `default_args` (the examples use `{"retries": 2}`). The check compares counts: a record added
 and another removed between two page requests leave the count unchanged, so the read cannot see that pair.
 Extract a table that changes while it is read at a quiet time, or read it twice and compare.
+
+**Activities.** `entity="activities"` reads every activity in the account that matches `filters` (calls,
+emails, meetings, notes and the rest), for example `{"type": [1, 2]}` for calls and emails. To read one
+record's activities instead, use the hook with `entity="companies/<id>/activities"`, or `DreamhubApiOperator`
+with `method="post"` and an endpoint such as `companies/<id>/activities/filter` (see
+[Other endpoints](#other-endpoints)). The operator treats every POST as a write and does not retry it on gateway
+errors; this one only reads, so add `retry_writes=True` to have it retried. Activities of a company your Dreamhub
+user is not allowed to see are not returned, as with every other entity.
 
 ## Load in bulk
 
@@ -109,7 +117,7 @@ DreamhubBulkOperator(
 | `input_format` | `ndjson` (default) or `csv` |
 | `match_field` | For `update`, `upsert` and `delete`: find each record's Dreamhub id by this field instead of requiring an `id`. Values are compared as text, so `"42"` from a CSV file matches a stored `42`. A value no record holds fails that record (`update`, `delete`) or creates a new record (`upsert`); a value held by several records, or an empty value, fails that record. An `upsert` with `match_field` updates each matched record with the values you send, as `update` does. |
 | `override` | `False` (default): a null in your data never clears a stored value. `True`: nulls are written. |
-| `match_existing` | `upsert` only. Records without an id are matched on Dreamhub's natural keys (email for people; domain and name for companies) before a new one is created. Default `True`. With `match_field`, this applies only to the records `match_field` did not match. |
+| `match_existing` | `upsert` only. Records without an id are matched to an existing record before a new one is created: people by email; companies by the domain of their `website` first, and by exact name when the record has no usable `website` or no company has that domain (see the notes). Other entities, leads and deals included, are always created. Default `True`. With `match_field`, this applies only to the records `match_field` did not match. |
 | `batch_size` | Records per API request, 1 to 500 (default 200) |
 | `fail_on_partial` | Fail the task when any record failed (default `True`) |
 | `results_path` | Also write the full result, with every failure and its reason, to this path |
@@ -136,6 +144,14 @@ Notes:
   null still never clears one) and upserts only the records it did not match. The update is sent first, so
   `succeeded_ids` lists the matched records before the new ones, and a run that stops during the update
   leaves every new record not attempted.
+- How `match_existing` finds a company: the domain of the record's `website` is compared with the domains
+  of existing companies (the same domain or a subdomain of it, either way). The record is matched by name,
+  exact apart from upper and lower case, when no company has that domain, and also when it has no usable
+  `website` (none, one that is not a domain, or a free mail domain such as gmail.com). A name that several
+  companies share matches none of them, and neither does a domain shared by too many companies to compare; the
+  record is then created as a new company. People are matched on email alone. Leads, deals and every other entity are
+  never matched: an `upsert` without an `id` (or a `match_field` match) creates them, so load those with
+  `match_field` when a run may be repeated.
 - A request that may already have been applied is never resent automatically. If the run stops part-way,
   what was written and what failed before it stopped is logged and written to `results_path`, together with
   `unknown_positions` (records sent in the request in flight, which may or may not have been written) and
@@ -194,8 +210,6 @@ See [`example_dags/`](example_dags):
 ## Limitations
 
 - Each extract reads the full result of its filter (no incremental "changed since" read yet).
-- Activities cannot be read yet, because the Dreamhub API has no read of activities by filter that is scoped
-  correctly.
 - A bulk request carries at most 500 records; larger inputs are split automatically.
 - `update` and `upsert` currently need every field that creating the record requires (for companies, `name`
   and `status`), even for records matched with `match_field`: Dreamhub checks each record of a bulk update as

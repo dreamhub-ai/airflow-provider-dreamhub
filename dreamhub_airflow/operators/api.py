@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import Any
-from urllib.parse import unquote
 
 from dreamhub_airflow._compat import BaseOperator, Context
 from dreamhub_airflow.hooks.dreamhub import DreamhubHook
@@ -53,11 +52,6 @@ class DreamhubApiOperator(BaseOperator):
         self.dreamhub_conn_id = dreamhub_conn_id
 
     def execute(self, context: Context) -> JsonValue:
-        path = unquote(self.endpoint.partition("?")[0]).rstrip("/")
-        if self.method in READ_METHODS or path.endswith(("/filter", "/fetch")):
-            # Reads of activities are refused here as in the extract: the API returns rows beyond
-            # the requested record. Activity writes are not affected.
-            DreamhubHook.check_readable(path)
         hook = DreamhubHook(dreamhub_conn_id=self.dreamhub_conn_id)
         try:
             response = hook.request(
