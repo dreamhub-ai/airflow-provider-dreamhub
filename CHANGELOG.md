@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- Activities can be read: `DreamhubExtractOperator(entity="activities", ...)` and
+  `DreamhubHook.iter_records("activities", ...)` read every activity in the account that matches the filter,
+  with the same paging and completeness check as the other entities. One record's activities are read with
+  `DreamhubApiOperator` (e.g. `companies/<id>/activities/filter`) or the hook (`companies/<id>/activities`);
+  these reads were refused until now. Writing activities is unchanged.
+- README: `match_existing` describes how a record is matched. Companies are matched by the domain of their
+  `website` first and by name only when no company has that domain; people by email; leads, deals and every
+  other entity are always created. The README said companies were matched on "domain and name".
+
 ## 0.1.1
 
 - `DreamhubBulkOperator`: an `upsert` with `match_field` now updates the records it matched with the values

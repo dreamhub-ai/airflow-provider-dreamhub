@@ -114,10 +114,6 @@ class TestReading:
 
         assert hook.get_records("revenue_items") == [{"id": "ri-1"}]
 
-    def test_activities_are_refused_until_the_api_can_scope_them(self, hook):
-        with pytest.raises(ValueError, match="activities cannot be read yet"):
-            hook.get_records("activities")
-
     def test_a_page_larger_than_the_api_allows_is_refused(self, hook):
         with pytest.raises(ValueError, match="page_size"):
             hook.get_records("companies", page_size=101)

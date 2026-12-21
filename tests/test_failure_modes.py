@@ -91,13 +91,6 @@ class TestRoutes:
         assert hook.resolve_ids("companies", "account_number", ["A-1"]) == {"A-1": ["c-1"]}
         assert route.calls[0].request.url.params["include_additionals"] == "true"
 
-    @pytest.mark.parametrize(
-        "endpoint", ["companies/c-1/activities/filter", "companies/c-1/activities/filter?page=1&size=100"]
-    )
-    def test_activity_reads_are_refused_by_the_generic_operator(self, endpoint: str) -> None:
-        with pytest.raises(ValueError, match="activities"):
-            DreamhubApiOperator(task_id="call", endpoint=endpoint, method="post").execute({})
-
     @respx.mock
     def test_activity_writes_still_pass_through_the_generic_operator(self) -> None:
         route = respx.post(f"{BASE_URL}/activities").mock(return_value=httpx.Response(201, json={"id": "a-1"}))
@@ -331,10 +324,6 @@ class TestShapes:
 
         assert hook.bulk("companies", "delete", [{"id": "c-1"}]).succeeded_ids == ["c-1"]
         assert len(calls) == 2
-
-    def test_a_percent_encoded_activity_read_is_refused(self) -> None:
-        with pytest.raises(ValueError, match="activities"):
-            DreamhubApiOperator(task_id="call", endpoint="companies/c-1/activities/fil%74er", method="post").execute({})
 
     @respx.mock
     def test_a_rate_limit_that_outlasts_the_retries_stops_a_delete(self, hook: DreamhubHook) -> None:

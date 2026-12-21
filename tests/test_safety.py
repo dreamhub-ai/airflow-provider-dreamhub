@@ -577,8 +577,3 @@ class TestIdsAndEntitiesLikeTheApi:
 
         assert json.loads(route.calls[0].request.content) == [{"id": "c-1"}]
         assert result.failures == [{"key": 1, "error": "record has no id"}]
-
-    @pytest.mark.parametrize("entity", ["activities", "companies/c-1/activities", "companies/c-1/%61ctivities"])
-    def test_every_spelling_of_an_activities_read_is_refused(self, hook: DreamhubHook, entity: str) -> None:
-        with pytest.raises(ValueError, match="activities cannot be read yet"):
-            hook.get_records(entity)

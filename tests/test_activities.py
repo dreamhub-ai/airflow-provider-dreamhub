@@ -67,10 +67,24 @@ class TestOneRecordsActivities:
             return_value=_page([{"id": "a-1"}], total=1)
         )
 
-        result = DreamhubApiOperator(
-            task_id="call", endpoint="companies/c-1/activities/filter", method="post"
-        ).execute({})
+        result = DreamhubApiOperator(task_id="call", endpoint="companies/c-1/activities/filter", method="post").execute(
+            {}
+        )
 
         assert isinstance(result, dict)
         assert result["activities"] == [{"id": "a-1"}]
         assert route.call_count == 1
+
+
+class TestActivityWrites:
+    @respx.mock
+    def test_a_bulk_write_of_activities_keeps_the_activities_path(self, hook: DreamhubHook) -> None:
+        """Only reads move to the account-wide path; writes go where they always went."""
+        route = respx.post(f"{BASE_URL}/activities/bulk/create").mock(
+            return_value=httpx.Response(200, json={"successfulIds": ["a-1"], "errors": {}})
+        )
+
+        result = hook.bulk("activities", "create", [{"type": 9}])
+
+        assert route.call_count == 1
+        assert result.succeeded_ids == ["a-1"]
