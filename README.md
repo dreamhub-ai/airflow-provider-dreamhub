@@ -89,7 +89,7 @@ Extract a table that changes while it is read at a quiet time, or read it twice 
 
 **Activities.** `entity="activities"` reads every activity in the account that matches `filters` (calls,
 emails, meetings, notes and the rest), for example `{"type": [1, 2]}` for calls and emails. To read one
-record's activities instead, use `DreamhubApiOperator` with an endpoint such as
+record's activities instead, use `DreamhubApiOperator` with `method="post"` and an endpoint such as
 `companies/<id>/activities/filter` (see [Other endpoints](#other-endpoints)), or the hook with
 `entity="companies/<id>/activities"`. Activities of a company your Dreamhub user is not allowed to see are not
 returned, as with every other entity.
