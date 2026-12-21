@@ -146,9 +146,9 @@ Notes:
 - How `match_existing` finds a company: the domain of the record's `website` is compared with the domains
   of existing companies (the same domain or a subdomain of it, either way). The record is matched by name,
   exact apart from upper and lower case, when no company has that domain, and also when it has no usable
-  `website` (none, one that is not a domain, or a free mail domain such as gmail.com). A name that several companies
-  share matches none of them, and neither does a domain shared by too many companies to compare; the record is
-  then created as a new company. People are matched on email alone. Leads, deals and every other entity are
+  `website` (none, one that is not a domain, or a free mail domain such as gmail.com). A name that several
+  companies share matches none of them, and neither does a domain shared by too many companies to compare; the
+  record is then created as a new company. People are matched on email alone. Leads, deals and every other entity are
   never matched: an `upsert` without an `id` (or a `match_field` match) creates them, so load those with
   `match_field` when a run may be repeated.
 - A request that may already have been applied is never resent automatically. If the run stops part-way,

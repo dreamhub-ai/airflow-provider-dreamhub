@@ -34,6 +34,26 @@ class TestAccountActivities:
         assert json.loads(request.content) == {"filters": {"type": [1, 2]}, "sort": {"field": "id", "ascending": True}}
 
     @respx.mock
+    def test_reads_every_page(self, hook: DreamhubHook) -> None:
+        route = respx.post(ACCOUNT_ACTIVITIES).mock(
+            side_effect=[
+                _page([{"id": "a-1"}, {"id": "a-2"}], total=3, page=1, size=2),
+                _page([{"id": "a-3"}], total=3, page=2, size=2),
+            ]
+        )
+
+        rows = hook.get_records("activities", page_size=2)
+
+        assert [row["id"] for row in rows] == ["a-1", "a-2", "a-3"]
+        assert [call.request.url.params["page"] for call in route.calls] == ["1", "2"]
+
+    @respx.mock
+    def test_nothing_matching_is_an_empty_read(self, hook: DreamhubHook) -> None:
+        respx.post(ACCOUNT_ACTIVITIES).mock(return_value=httpx.Response(404, json={"detail": "No activities found"}))
+
+        assert hook.get_records("activities", {"type": [99]}) == []
+
+    @respx.mock
     def test_a_read_that_comes_back_short_fails_like_any_entity(self, hook: DreamhubHook) -> None:
         respx.post(ACCOUNT_ACTIVITIES).mock(return_value=_page([{"id": "a-1"}], total=2, size=2))
 
@@ -97,4 +117,7 @@ class TestActivityWrites:
         found = hook.resolve_ids("activities", "externalId", ["x-1", "x-2"])
 
         assert found == {"x-1": ["a-1"], "x-2": []}
-        assert json.loads(route.calls[0].request.content)["filters"] == {"externalId": ["x-1", "x-2"]}
+        assert route.call_count == 1
+        request = route.calls[0].request
+        assert request.url.params["include_additionals"] == "true"
+        assert json.loads(request.content)["filters"] == {"externalId": ["x-1", "x-2"]}

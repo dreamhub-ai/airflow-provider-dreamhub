@@ -10,7 +10,8 @@
   implemented the refusal, is removed.
 - README: `match_existing` describes how a record is matched. Companies are matched by the domain of their
   `website` first, and by name when the record has no usable `website` or no company has that domain; people
-  by email; leads, deals and every other entity are always created. The README said companies were matched on "domain and name".
+  by email; leads, deals and every other entity are always created. The README said companies were matched
+  on "domain and name".
 
 ## 0.1.1
 
