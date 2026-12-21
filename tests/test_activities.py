@@ -1,0 +1,76 @@
+"""Activities are read like the other entities: account-wide by filter, or one record's timeline."""
+
+from __future__ import annotations
+
+import json
+
+import httpx
+import pytest
+import respx
+
+from dreamhub_airflow.hooks.dreamhub import DreamhubConsistencyError, DreamhubHook
+from dreamhub_airflow.operators.api import DreamhubApiOperator
+from dreamhub_airflow.operators.extract import DreamhubExtractOperator
+from tests.helpers import BASE_URL
+
+# Every activity in the account, filtered like any entity's `/filter`.
+ACCOUNT_ACTIVITIES = f"{BASE_URL}/users/activities/filter"
+
+
+def _page(rows, total, page=1, size=100):
+    pages = max(1, -(-total // size))
+    return httpx.Response(200, json={"activities": rows, "total": total, "page": page, "size": size, "pages": pages})
+
+
+class TestAccountActivities:
+    @respx.mock
+    def test_reads_the_account_wide_filter_sorted_by_id(self, hook: DreamhubHook) -> None:
+        route = respx.post(ACCOUNT_ACTIVITIES).mock(return_value=_page([{"id": "a-1"}, {"id": "a-2"}], total=2))
+
+        rows = hook.get_records("activities", {"type": [1, 2]})
+
+        assert [row["id"] for row in rows] == ["a-1", "a-2"]
+        request = route.calls[0].request
+        assert json.loads(request.content) == {"filters": {"type": [1, 2]}, "sort": {"field": "id", "ascending": True}}
+
+    @respx.mock
+    def test_a_read_that_comes_back_short_fails_like_any_entity(self, hook: DreamhubHook) -> None:
+        respx.post(ACCOUNT_ACTIVITIES).mock(return_value=_page([{"id": "a-1"}], total=2, size=2))
+
+        with pytest.raises(DreamhubConsistencyError, match="activities"):
+            hook.get_records("activities", page_size=2)
+
+    @respx.mock
+    def test_the_extract_writes_activities_to_a_file(self, tmp_path) -> None:
+        respx.post(ACCOUNT_ACTIVITIES).mock(return_value=_page([{"id": "a-1", "type": 9}], total=1))
+        target = tmp_path / "activities.ndjson"
+
+        result = DreamhubExtractOperator(task_id="extract", entity="activities", output_path=str(target)).execute({})
+
+        assert result == {"path": str(target), "count": 1}
+        assert target.read_text(encoding="utf-8") == '{"id": "a-1", "type": 9}\n'
+
+
+class TestOneRecordsActivities:
+    @respx.mock
+    def test_reads_one_records_timeline_through_the_hook(self, hook: DreamhubHook) -> None:
+        route = respx.post(f"{BASE_URL}/companies/c-1/activities/filter").mock(
+            return_value=_page([{"id": "a-1"}], total=1)
+        )
+
+        assert hook.get_records("companies/c-1/activities") == [{"id": "a-1"}]
+        assert route.call_count == 1
+
+    @respx.mock
+    def test_the_generic_operator_reads_one_records_timeline(self) -> None:
+        route = respx.post(f"{BASE_URL}/companies/c-1/activities/filter").mock(
+            return_value=_page([{"id": "a-1"}], total=1)
+        )
+
+        result = DreamhubApiOperator(
+            task_id="call", endpoint="companies/c-1/activities/filter", method="post"
+        ).execute({})
+
+        assert isinstance(result, dict)
+        assert result["activities"] == [{"id": "a-1"}]
+        assert route.call_count == 1
